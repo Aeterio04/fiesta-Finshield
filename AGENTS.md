@@ -1,44 +1,51 @@
-# FinShield Agent Guidelines (`AGENTS.md`)
+# FinShield Agent Rules (`AGENTS.md`)
 
-All AI coding agents working in this repository **must** follow these rules.
+Single source of workspace rules for all AI coding agents in this repository.
 
-## 1. Branch & Push Policy (Mandatory)
+## 1. Source of Truth (Priority Order)
 
-- **Never push directly to `main`.**
-- This repository uses **three domain branches** in addition to `main`:
-  - `frontend` — owns `frontend/` (and `artifacts/mock/` when updating UI mocks)
-  - `backend` — owns `backend/`
-  - `ml` — owns `ml/`
-- Before committing or pushing any change:
-  1. Check which domain folder(s) your changes touch (`frontend/`, `backend/`, or `ml/`).
-  2. Switch to (or verify you are on) the matching domain branch (`frontend`, `backend`, or `ml`).
-  3. Commit and push **only to that domain branch** (`git push origin <domain-branch>`).
-- Each domain branch contains the full repository structure (including the other domain folders), but agents on a domain branch must **not** modify other domains' folders unless the user explicitly asks and the change is coordinated across teams.
-- Changes to `main` happen only via reviewed Pull Requests / team integration merges (see `docs/finshield_4_day_engineering_sprint_plan.md`).
+1. [docs/FinShield_PRD_IBM_AML_HI_Small_Cybersecurity_Data_Partitioning.md](docs/FinShield_PRD_IBM_AML_HI_Small_Cybersecurity_Data_Partitioning.md)
+2. [docs/finshield_4_day_engineering_sprint_plan.md](docs/finshield_4_day_engineering_sprint_plan.md)
+3. [docs/FinShield_architecture_decision.md](docs/FinShield_architecture_decision.md)
 
-### Quick Domain Check
+When docs conflict, the higher-ranked file wins.
+
+## 2. Branch & Push Policy (Mandatory)
+
+- **Never push directly to `main`.** Changes reach `main` only via reviewed PRs / team integration merges.
+- Check which domain folder your changes touch and push **only** to its matching branch:
 
 | Changed Path | Target Branch |
 |---|---|
-| `frontend/**` | `frontend` |
+| `frontend/**` (and `artifacts/mock/**`) | `frontend` |
 | `backend/**` | `backend` |
 | `ml/**` | `ml` |
-| `shared/**`, `configs/**` | Frozen Day-0 contracts — stop and confirm with the user before editing or pushing |
+| `shared/**`, `configs/**` | Frozen contracts — confirm with user before editing or pushing |
 
-If changes span **multiple domains** in a single request, stop and ask the user how to split them across branches before pushing.
+- Each domain branch contains all folders; do not edit another domain's folder unless explicitly asked and coordinated.
+- If changes span multiple domains, stop and ask the user how to split them before pushing.
 
-## 2. Frozen Contracts & Security Rules
+## 3. Documentation Policy (`docs/`)
 
-- **`shared/`** (`shared/schemas/`, `shared/interfaces/`) holds frozen Day-0 cross-team contracts. Do not alter schemas or abstract interfaces without explicit user approval and team sync.
-- **Never commit secrets, raw data, or generated artifacts**:
-  - No `data/raw/` CSVs/TXTs
-  - No `*.pem`, `*.key`, `hmac_*.json`, or `.env` files
-  - No `artifacts/data/`, `artifacts/models/`, `artifacts/experiments/`, or `artifacts/audit/` outputs (only `artifacts/mock/` is committed)
-- **M5 Behaviour Sketch** (`shared/schemas/messages.py`) must remain disabled in the baseline.
+All documentation lives under `docs/`. Root-level `docs/` holds only source-of-truth docs and `GETTING_STARTED.md`. Place all other docs in the matching subfolder:
+
+| Folder | Purpose & Required Format |
+|---|---|
+| `docs/logs/` | Per-branch work log: `frontend.md`, `backend.md`, `ml.md`. One entry per change: `YYYY-MM-DD HH:MM — <max 1-line summary>`. |
+| `docs/handoffs/` | Cross-person task handoffs. Must include at least **date** and **title**. |
+| `docs/decisions/` | Research notes and architecture/design decision docs. |
+| `docs/runs/` | Test and experiment runs (**date, purpose, result**). Exclude routine post-task `pytest` runs. |
+| `docs/general/` | Anything not covered by the folders above. |
+
+Log every meaningful change you make in the corresponding `docs/logs/<branch>.md` file.
+
+## 4. Frozen Contracts & Security
+
+- **`shared/`** (`schemas/`, `interfaces/`) and **`configs/`** are frozen Day-0 contracts; do not modify without user approval.
+- **Never commit** `data/raw/`, `*.pem`, `*.key`, `hmac_*.json`, `.env`, or `artifacts/{data,models,experiments,audit}/` (only `artifacts/mock/` is committed).
+- Keep **M5 Behaviour Sketch** (`shared/schemas/messages.py`) disabled in the baseline.
 - **No raw account or entity IDs** in central server payloads, logs, `quarantine` records, or dashboard artifacts.
 
-## 3. Useful References
+## 5. Quick Reference
 
-- [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) — local Python 3.11 env, `HI-Small` dataset pinning, and dev key generation
-- [docs/finshield_4_day_engineering_sprint_plan.md](docs/finshield_4_day_engineering_sprint_plan.md) — team ownership matrix and daily tasks
-- [docs/FinShield_architecture_decision.md](docs/FinShield_architecture_decision.md) — three-speed real-time architecture
+- Setup (Python 3.11 env, `HI-Small` pinning, dev keys): [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)
