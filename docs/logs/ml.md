@@ -3,3 +3,6 @@
 2026-12-25 15:02 — Added unit tests test_partition_invariants.py and test_pattern_parser.py (19/19 passed on synthetic fixtures)
 2026-12-25 15:25 — Pinned HI-Small SHA-256 hashes in configs/dataset_pin.yaml and ran prepare_aml end-to-end (21.85s, 10/10 invariants, 3209/3209 pattern joins)
 2026-12-25 15:26 — Added Day 1 run report (docs/runs/2026-12-25_hi_small_data_prep.md) and downstream handoff doc (docs/handoffs/2026-12-25_ml1_day1_data_handoff.md)
+2026-12-25 15:37 — Installed torch==2.5.1, opacus==1.5.2, numpy==1.26.4, scipy==1.15.1, scikit-learn==1.6.1 into .venv
+2026-12-25 15:38 — Implemented ML-2 Day 1 modules: global_mlp.py, client_mlp.py, fedavg.py, update_clipping.py, dp_training.py, privacy_accounting.py
+2026-12-25 15:39 — Added test_fl_and_privacy_day1.py (27/27 tests passed across ML-1 & ML-2) and docs/handoffs/2026-12-25_ml2_day1_fl_privacy_handoff.md
