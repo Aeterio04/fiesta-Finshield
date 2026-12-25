@@ -1,0 +1,16 @@
+dataset_name: "IBM AML-Data HI-Small"
+source: "https://www.kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml"
+synthetic_data: true
+license: "CDLA-Sharing-1.0"
+raw_dir: "data/raw/hi_small"
+
+files:
+  transactions:
+    path: "data/raw/hi_small/HI-Small_Trans.csv"
+    sha256: "b19d39f515523373f991b689c07e11e7b0b95c17a2c27a87d91584ae16c5b040"
+  accounts:
+    path: "data/raw/hi_small/HI-Small_accounts.csv"
+    sha256: "786808526e33cfc441212dd6fccda7edfc24172149bed59c6ef59b186836b014"
+  patterns:
+    path: "data/raw/hi_small/HI-Small_Patterns.txt"
+    sha256: "2c546b5ce6009e73851f0139af053cf845f08bf92f3bc82fe1eb937dec2ef39b"
