@@ -6,3 +6,6 @@
 2026-12-25 15:37 — Installed torch==2.5.1, opacus==1.5.2, numpy==1.26.4, scipy==1.15.1, scikit-learn==1.6.1 into .venv
 2026-12-25 15:38 — Implemented ML-2 Day 1 modules: global_mlp.py, client_mlp.py, fedavg.py, update_clipping.py, dp_training.py, privacy_accounting.py
 2026-12-25 15:39 — Added test_fl_and_privacy_day1.py (27/27 tests passed across ML-1 & ML-2) and docs/handoffs/2026-12-25_ml2_day1_fl_privacy_handoff.md
+2026-12-25 16:07 — Installed xgboost==2.1.3, shap==0.46.0, pandas==2.2.3, duckdb==1.2.0 into .venv
+2026-12-25 16:12 — Implemented ML-1 Day 2 features, local baselines, calibration, SHAP, runner, and E1 (11 modules + test_no_future_features.py, 32/32 tests green)
+2026-12-25 16:15 — Built 4-bank causal features (106.1s, schema_sha256 match) and ran E1 baselines (272.2s); added E1 run report and Day 2 handoff doc
