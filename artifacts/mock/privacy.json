@@ -1,0 +1,51 @@
+{
+  "is_mock": true,
+  "active_mode": "P2",
+  "record_level_dp": {
+    "mechanism": "Opacus DP-SGD",
+    "privacy_unit": "transaction_record",
+    "epsilon": 6.42,
+    "delta": 1.0e-5,
+    "accountant": "rdp",
+    "noise_multiplier": 1.1,
+    "max_grad_norm": 1.0,
+    "sample_rate": 0.001,
+    "composition_period": "cycles_1_to_3"
+  },
+  "client_level_dp": {
+    "mechanism": "Gaussian Update Noise (P1)",
+    "privacy_unit": "participating_client",
+    "epsilon": null,
+    "delta": 0.05,
+    "accountant": "rdp",
+    "notes": "Not active in P2-only run; reported separately when P1 is enabled."
+  },
+  "mia_results": {
+    "p0_mia_auc": 0.56,
+    "p2_mia_auc": 0.51,
+    "overfit_stress_mia_auc": 0.74
+  },
+  "token_linkage_results": {
+    "baseline_attack_success": 0.14,
+    "notes": "Mock value pending E5/token_linkage evaluation."
+  },
+  "egress_rejections": {
+    "raw_account_field": 3,
+    "exact_amount": 1,
+    "unknown_field": 2,
+    "m5_disabled": 1
+  },
+  "channel_traffic": {
+    "channel_a_messages": 64,
+    "channel_a_bytes": 1843200,
+    "channel_b_messages": 420,
+    "channel_b_bytes": 102400
+  },
+  "privacy_utility_curve": [
+    { "mode": "P0", "epsilon": null, "pr_auc": 0.39 },
+    { "mode": "P2", "epsilon": 16.0, "pr_auc": 0.37 },
+    { "mode": "P2", "epsilon": 8.0, "pr_auc": 0.35 },
+    { "mode": "P2", "epsilon": 4.0, "pr_auc": 0.31 },
+    { "mode": "P2", "epsilon": 1.0, "pr_auc": 0.24 }
+  ]
+}

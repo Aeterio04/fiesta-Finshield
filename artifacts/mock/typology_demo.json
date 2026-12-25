@@ -1,0 +1,18 @@
+{
+  "is_mock": true,
+  "held_out_typology": "CYCLE",
+  "seeding_bank_id": "bank_C",
+  "outer_cycle": 2,
+  "round_results": [
+    { "round": 1, "mlp_only_recall": 0.12, "graph_only_recall": 0.61, "fusion_recall": 0.64 },
+    { "round": 3, "mlp_only_recall": 0.21, "graph_only_recall": 0.62, "fusion_recall": 0.69 },
+    { "round": 5, "mlp_only_recall": 0.28, "graph_only_recall": 0.63, "fusion_recall": 0.74 }
+  ],
+  "comparison_summary": {
+    "local_only_control_recall": 0.08,
+    "mlp_only_final_recall": 0.28,
+    "graph_only_final_recall": 0.63,
+    "fusion_final_recall": 0.74,
+    "notes": "Mock E7 payload; replace with real held-out typology results on Day 3."
+  }
+}

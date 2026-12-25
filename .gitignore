@@ -1,0 +1,28 @@
+# Environment & Python
+.venv/
+.env
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Raw dataset (never commit)
+data/raw/
+
+# Generated artifacts (keep committed mocks)
+artifacts/data/
+artifacts/models/
+artifacts/experiments/
+artifacts/audit/
+!artifacts/mock/
+
+# Dev keys & secrets (never commit)
+*.pem
+*.key
+hmac_*.json
+
+# OS / IDE
+.DS_Store
+Thumbs.db

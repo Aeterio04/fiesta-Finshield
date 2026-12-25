@@ -1,0 +1,31 @@
+{
+  "is_mock": true,
+  "alerts": [
+    {
+      "alert_id": "alert-mock-001",
+      "bank_id": "bank_A",
+      "token": "tok_acct_a1b2c3d4",
+      "fused_risk_score": 0.89,
+      "local_xgboost_score": 0.76,
+      "global_mlp_score": 0.72,
+      "graph_feature_score": 0.84,
+      "ring_score": 86,
+      "time_bucket": "2022-09-07T00_to_06",
+      "top_5_shap_reasons": [
+        { "feature": "out_to_in_volume_ratio_currency_consistent", "shap_value": 0.42 },
+        { "feature": "src_tx_velocity_1h", "shap_value": 0.31 },
+        { "feature": "local_relay_indicator", "shap_value": 0.24 },
+        { "feature": "currency_mismatch_flag", "shap_value": 0.16 },
+        { "feature": "dst_unique_counterparties_24h", "shap_value": 0.11 }
+      ],
+      "shap_scope_note": "Local XGBoost TreeExplainer contributions only (not full-fusion SHAP).",
+      "neighbourhood_tokens": ["tok_acct_e5f6g7h8", "tok_acct_i9j0k1l2"],
+      "versions": {
+        "global_mlp": "v0.3.0-mock",
+        "local_xgboost": "bank_A-xgb-v0.1.0-mock",
+        "feature_schema": "v1.0.0",
+        "fusion_head": "bank_A-fusion-v0.1.0-mock"
+      }
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "is_mock": true,
+  "nodes": [
+    { "id": "tok_acct_a1b2c3d4", "namespace": "acct", "risk_band": "high", "seen_at_n_banks_band": "2_banks" },
+    { "id": "tok_acct_e5f6g7h8", "namespace": "acct", "risk_band": "high", "seen_at_n_banks_band": "3_plus_banks" },
+    { "id": "tok_acct_i9j0k1l2", "namespace": "acct", "risk_band": "medium", "seen_at_n_banks_band": "2_banks" },
+    { "id": "tok_ent_m3n4o5p6", "namespace": "entity", "risk_band": "high", "seen_at_n_banks_band": "2_banks" }
+  ],
+  "edges": [
+    {
+      "src": "tok_acct_a1b2c3d4",
+      "dst": "tok_acct_e5f6g7h8",
+      "amount_bucket": "10k_to_50k_equivalent",
+      "time_bucket": "2022-09-07T00_to_06",
+      "count": 4
+    },
+    {
+      "src": "tok_acct_e5f6g7h8",
+      "dst": "tok_acct_i9j0k1l2",
+      "amount_bucket": "10k_to_50k_equivalent",
+      "time_bucket": "2022-09-07T06_to_12",
+      "count": 3
+    },
+    {
+      "src": "tok_acct_i9j0k1l2",
+      "dst": "tok_acct_a1b2c3d4",
+      "amount_bucket": "10k_to_50k_equivalent",
+      "time_bucket": "2022-09-07T12_to_18",
+      "count": 2
+    }
+  ],
+  "detected_patterns": [
+    {
+      "pattern_id": "pat-mock-001",
+      "pattern_type": "CYCLE",
+      "component_size": 3,
+      "bank_count_band": "3_plus_banks",
+      "ring_score": 86,
+      "release_status": "released_k_ge_2"
+    },
+    {
+      "pattern_id": "pat-mock-002",
+      "pattern_type": "FAN_OUT",
+      "component_size": 5,
+      "bank_count_band": "2_banks",
+      "ring_score": 68,
+      "release_status": "released_k_ge_2"
+    }
+  ],
+  "release_gate_summary": {
+    "k_threshold": 2,
+    "hints_released": 18,
+    "hints_suppressed_k_lt_2": 47,
+    "rate_limit_blocks": 2
+  },
+  "e6_evaluation_summary": {
+    "local_only_pattern_recall": 0.34,
+    "channel_b_token_graph_recall": 0.71,
+    "notes": "Mock E6 summary pending real Patterns.txt evaluation."
+  }
+}

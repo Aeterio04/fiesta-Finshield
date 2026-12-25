@@ -1,0 +1,17 @@
+# FinShield global random seeds (frozen Day 0)
+# Primary single-seed run uses primary_seed; multi-seed verification uses all_seeds.
+version: "1.0.0"
+primary_seed: 42
+all_seeds:
+  - 42
+  - 1337
+  - 2025
+
+components:
+  partition: 42
+  numpy: 42
+  torch: 42
+  xgboost: 42
+  fl_sampling: 42
+  dp_noise: 42
+  mia_eval: 42

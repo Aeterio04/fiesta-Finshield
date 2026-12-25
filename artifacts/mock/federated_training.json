@@ -1,0 +1,56 @@
+{
+  "is_mock": true,
+  "outer_cycles": [
+    {
+      "cycle_id": 1,
+      "train_window": "2022-09-01..2022-09-03",
+      "eval_window": "2022-09-03..2022-09-05",
+      "rounds_completed": 5,
+      "status": "completed",
+      "candidate_version": "v0.1.0-mock"
+    },
+    {
+      "cycle_id": 2,
+      "train_window": "2022-09-01..2022-09-05",
+      "eval_window": "2022-09-05..2022-09-07",
+      "rounds_completed": 5,
+      "status": "completed",
+      "candidate_version": "v0.2.0-mock"
+    },
+    {
+      "cycle_id": 3,
+      "train_window": "2022-09-01..2022-09-07",
+      "eval_window": "2022-09-07..2022-09-09",
+      "rounds_completed": 6,
+      "status": "promoted",
+      "candidate_version": "v0.3.0-mock"
+    }
+  ],
+  "round_metrics": [
+    { "cycle_id": 1, "round": 1, "global_pr_auc": 0.21, "local_mean_pr_auc": 0.18, "participating_clients": 4 },
+    { "cycle_id": 1, "round": 3, "global_pr_auc": 0.26, "local_mean_pr_auc": 0.21, "participating_clients": 4 },
+    { "cycle_id": 2, "round": 1, "global_pr_auc": 0.29, "local_mean_pr_auc": 0.23, "participating_clients": 4 },
+    { "cycle_id": 3, "round": 1, "global_pr_auc": 0.33, "local_mean_pr_auc": 0.25, "participating_clients": 4 },
+    { "cycle_id": 3, "round": 6, "global_pr_auc": 0.36, "local_mean_pr_auc": 0.27, "participating_clients": 4 }
+  ],
+  "per_bank_metrics": [
+    { "bank_id": "bank_A", "recall_at_fpr": 0.58, "fpr": 0.02, "pr_auc": 0.35 },
+    { "bank_id": "bank_B", "recall_at_fpr": 0.54, "fpr": 0.02, "pr_auc": 0.33 },
+    { "bank_id": "bank_C", "recall_at_fpr": 0.61, "fpr": 0.02, "pr_auc": 0.39 },
+    { "bank_id": "bank_D", "recall_at_fpr": 0.57, "fpr": 0.02, "pr_auc": 0.36 }
+  ],
+  "aggregation_comparison": {
+    "vanilla_fedavg_pr_auc": 0.34,
+    "trust_aware_pr_auc": 0.36,
+    "honest_false_penalty_rate": 0.02
+  },
+  "registry_versions": [
+    { "version": "v0.1.0-mock", "status": "archived", "alias": null, "pr_auc": 0.26, "parent": null },
+    { "version": "v0.2.0-mock", "status": "approved", "alias": "rollback_candidate", "pr_auc": 0.31, "parent": "v0.1.0-mock" },
+    { "version": "v0.2.1-mock", "status": "rejected", "alias": null, "pr_auc": 0.28, "parent": "v0.2.0-mock" },
+    { "version": "v0.3.0-mock", "status": "approved", "alias": "production", "pr_auc": 0.36, "parent": "v0.2.0-mock" }
+  ],
+  "active_alias": "production",
+  "active_version": "v0.3.0-mock",
+  "rollback_candidate_version": "v0.2.0-mock"
+}

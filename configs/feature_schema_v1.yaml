@@ -1,0 +1,148 @@
+# FinShield Frozen Shared Core vs. Local-Only Feature Contract (v1)
+# Reference: PRD Section 5 (Shared feature engineering for HI-Small)
+# All 4 consortium clients MUST use the exact same ordered shared_core features,
+# dtypes, categorical vocabularies, missing-value rules, and scaling constants.
+feature_schema_version: "v1.0.0"
+
+forbidden_input_fields:
+  - "Is Laundering"
+  - "Account"
+  - "Account.1"
+  - "src_account"
+  - "dst_account"
+  - "From Bank"
+  - "To Bank"
+  - "Account Number"
+  - "Entity ID"
+  - "Entity Name"
+  - "pattern_id"
+  - "pattern_type"
+
+shared_core:
+  transaction_features:
+    - name: "log_amount_paid_scaled"
+      dtype: "float32"
+      source: "log1p(amount_paid) scaled using train-only per-currency constants"
+      missing_policy: "fill_zero"
+    - name: "log_amount_received_scaled"
+      dtype: "float32"
+      source: "log1p(amount_received) scaled using train-only per-currency constants"
+      missing_policy: "fill_zero"
+    - name: "payment_currency_id"
+      dtype: "int32"
+      source: "fixed categorical vocabulary index"
+      missing_policy: "unknown_token_0"
+    - name: "receiving_currency_id"
+      dtype: "int32"
+      source: "fixed categorical vocabulary index"
+      missing_policy: "unknown_token_0"
+    - name: "currency_pair_id"
+      dtype: "int32"
+      source: "agreed encoding of (payment_currency, receiving_currency)"
+      missing_policy: "unknown_token_0"
+    - name: "currency_mismatch_flag"
+      dtype: "float32"
+      source: "1.0 if payment_currency != receiving_currency else 0.0"
+      missing_policy: "fill_zero"
+    - name: "observed_conversion_ratio"
+      dtype: "float32"
+      source: "safe ratio received/paid with clipping; valid only with both currencies encoded"
+      missing_policy: "fill_one"
+      clip_range: [0.0, 1000.0]
+    - name: "payment_format_id"
+      dtype: "int32"
+      source: "fixed one-hot/index encoding for HI-Small payment formats"
+      missing_policy: "unknown_token_0"
+    - name: "hour_sin"
+      dtype: "float32"
+      source: "sin(2 * pi * hour / 24)"
+      missing_policy: "fill_zero"
+    - name: "hour_cos"
+      dtype: "float32"
+      source: "cos(2 * pi * hour / 24)"
+      missing_policy: "fill_zero"
+    - name: "day_sin"
+      dtype: "float32"
+      source: "sin(2 * pi * day_of_week / 7)"
+      missing_policy: "fill_zero"
+    - name: "day_cos"
+      dtype: "float32"
+      source: "cos(2 * pi * day_of_week / 7)"
+      missing_policy: "fill_zero"
+    - name: "self_transfer_flag"
+      dtype: "float32"
+      source: "1.0 if src_composite_entity == dst_composite_entity else 0.0"
+      missing_policy: "fill_zero"
+
+  rolling_window_specs:
+    # Strictly earlier timestamps only (t' < t)
+    strictly_earlier: true
+    time_source: "event_time"
+    windows: ["1h", "6h", "24h"]
+    sides: ["src", "dst"]
+    metrics_per_side_window:
+      - "tx_count"
+      - "unique_counterparties"
+      - "currency_aware_volume"
+      - "tx_velocity"
+      - "scaled_avg_amount"
+      - "relative_activity_change"
+    flow_features:
+      - "out_to_in_tx_count_ratio"
+      - "out_to_in_volume_ratio_currency_consistent"
+      - "pass_through_ratio_1h"
+      - "pass_through_ratio_6h"
+      - "pass_through_ratio_24h"
+      - "time_since_prev_incoming_sec"
+    zero_denominator_fill: 0.0
+
+local_only_features:
+  # Used by local XGBoost and local stacking fusion; NOT required in shared federated tensor
+  local_graph:
+    - "local_in_degree"
+    - "local_out_degree"
+    - "local_unique_counterparties_24h"
+    - "local_relay_indicator"
+    - "local_flagged_neighbour_band_count"
+    - "local_component_size"
+  cross_bank_m6_joined:
+    - "seen_at_n_banks"
+    - "neighbour_risk_global"
+    - "component_size"
+    - "component_bank_count"
+    - "in_known_ring"
+    - "graph_detector_score"
+
+categorical_vocabularies:
+  # Populated/frozen after train-period profiling; unknown maps to index 0
+  payment_format:
+    - "UNKNOWN"
+    - "Reinvestment"
+    - "Cheque"
+    - "Credit Card"
+    - "ACH"
+    - "Cash"
+    - "Wire"
+    - "Bitcoin"
+  currencies:
+    - "UNKNOWN"
+    - "US Dollar"
+    - "Euro"
+    - "UK Pound"
+    - "Yuan"
+    - "Yen"
+    - "Rupee"
+    - "Ruble"
+    - "Swiss Franc"
+    - "Canadian Dollar"
+    - "Australian Dollar"
+    - "Mexican Peso"
+    - "Brazil Real"
+    - "Shekel"
+    - "Saudi Riyal"
+    - "Bitcoin"
+
+currency_scaling:
+  policy: "train_only_per_currency_robust_scaling"
+  allow_silent_usd_conversion: false
+  constants_artifact: "artifacts/data/currency_scaling_constants.json"

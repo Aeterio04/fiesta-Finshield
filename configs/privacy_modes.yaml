@@ -1,0 +1,83 @@
+# FinShield Privacy Modes P0–P3 (frozen Day 0)
+# Reference: PRD Section 8.9 & 8.10
+# IMPORTANT: Always report epsilon alongside mechanism, privacy_unit, delta,
+# accountant, sample_rate, and composition period.
+version: "1.0.0"
+
+default_mode: "P2"
+
+sample_count_policy:
+  # Options: "exact" | "capped" | "bucketed" | "secure_agg"
+  default: "bucketed"
+  cap_value: 250000
+  bucket_size: 50000
+
+update_clipping:
+  l2_norm_clip: 1.0
+  enforce_finite_check: true
+
+modes:
+  P0:
+    name: "Baseline (No DP, No SecAgg)"
+    privacy_unit: "none"
+    formal_dp_guarantee: false
+    client_level_dp: false
+    record_level_dp: false
+    secure_aggregation_sim: false
+    server_sees_individual_updates: true
+    trust_scoring_compatible: true
+    description: "No-DP utility baseline. Never describe P0 as privacy-preserving."
+
+  P1:
+    name: "Client-Level Update Noise"
+    privacy_unit: "participating_client"
+    formal_dp_guarantee: true
+    client_level_dp: true
+    record_level_dp: false
+    secure_aggregation_sim: false
+    server_sees_individual_updates: true
+    trust_scoring_compatible: true
+    l2_norm_clip: 1.0
+    noise_multiplier: 1.2
+    delta: 0.05
+    accountant: "rdp"
+    subsampling_amplification_allowed: false
+    notes: "With 4 clients all participating, client-level DP guarantee may be weak and utility cost substantial."
+
+  P2:
+    name: "Record-Level DP-SGD (Opacus)"
+    privacy_unit: "transaction_record"
+    formal_dp_guarantee: true
+    client_level_dp: false
+    record_level_dp: true
+    secure_aggregation_sim: false
+    server_sees_individual_updates: true
+    trust_scoring_compatible: true
+    max_grad_norm: 1.0
+    noise_multiplier: 1.1
+    delta: 1.0e-5
+    accountant: "rdp"
+    target_epsilon_sweep: [1.0, 4.0, 8.0, 16.0]
+    compose_across_outer_cycles: true
+    notes: "Protects individual transaction records, NOT automatically account-level or entity-level."
+
+  P3:
+    name: "Pairwise-Mask Secure Aggregation Simulation"
+    privacy_unit: "aggregate_only_view_simulation"
+    base_dp_mode: "P2"
+    formal_dp_guarantee: false
+    secure_aggregation_sim: true
+    server_sees_individual_updates: false
+    trust_scoring_compatible: false
+    sum_invariant_atol: 1.0e-5
+    sum_invariant_rtol: 1.0e-4
+    dropout_recovery_implemented: false
+    notes: "Prototype simulation only (omits production key agreement and malicious dropout recovery). Disables per-client trust scoring."
+
+trust_aware_aggregation:
+  enabled_when_compatible: true
+  method: "clipped_delta_median_mad_cosine"
+  mad_z_threshold: 2.5
+  cosine_similarity_threshold: 0.3
+  dual_trigger_required: true
+  log_honest_false_penalty_rate: true

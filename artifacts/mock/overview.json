@@ -1,0 +1,60 @@
+{
+  "is_mock": true,
+  "dataset_name": "IBM AML-Data HI-Small (MOCK PLACEHOLDER)",
+  "split_summary": {
+    "train": { "window": "2022-09-01 to 2022-09-06", "rows": 3100000, "prevalence": 0.001 },
+    "val": { "window": "2022-09-07 to 2022-09-08", "rows": 980000, "prevalence": 0.0011 },
+    "test": { "window": "2022-09-09 to 2022-09-10", "rows": 990000, "prevalence": 0.001 },
+    "tail_audit_rows": 8345
+  },
+  "active_global_model_version": "v0.0.0-mock",
+  "latest_federated_job_id": "job-mock-001",
+  "alert_counts": {
+    "total_open": 42,
+    "critical": 4,
+    "high": 12,
+    "medium": 26
+  },
+  "banks": [
+    {
+      "bank_id": "bank_A",
+      "status": "online",
+      "transaction_count": 1270000,
+      "entity_count": 128000,
+      "prevalence_train": 0.0010,
+      "prevalence_val": 0.0011,
+      "prevalence_test": 0.0010,
+      "active_model_version": "v0.0.0-mock"
+    },
+    {
+      "bank_id": "bank_B",
+      "status": "online",
+      "transaction_count": 1265000,
+      "entity_count": 127500,
+      "prevalence_train": 0.0009,
+      "prevalence_val": 0.0010,
+      "prevalence_test": 0.0009,
+      "active_model_version": "v0.0.0-mock"
+    },
+    {
+      "bank_id": "bank_C",
+      "status": "online",
+      "transaction_count": 1268000,
+      "entity_count": 129100,
+      "prevalence_train": 0.0011,
+      "prevalence_val": 0.0012,
+      "prevalence_test": 0.0011,
+      "active_model_version": "v0.0.0-mock"
+    },
+    {
+      "bank_id": "bank_D",
+      "status": "online",
+      "transaction_count": 1267000,
+      "entity_count": 126900,
+      "prevalence_train": 0.0010,
+      "prevalence_val": 0.0010,
+      "prevalence_test": 0.0010,
+      "active_model_version": "v0.0.0-mock"
+    }
+  ]
+}

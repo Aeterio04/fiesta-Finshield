@@ -1,0 +1,71 @@
+# FinShield MLOps Schedule, Inner FL Settings & Promotion Gates (frozen Day 0)
+# Reference: PRD Section 11 (MLOps architecture and periodic learning lifecycle)
+version: "1.0.0"
+
+outer_cadence:
+  interval_simulated_days: 2
+  strategy: "expanding_window"
+  replay_buffer_enabled: true
+  replay_buffer_fraction: 0.20
+  cycles:
+    - cycle_id: 1
+      train_window: ["2022-09-01T00:00:00Z", "2022-09-03T00:00:00Z"]
+      eval_window: ["2022-09-03T00:00:00Z", "2022-09-05T00:00:00Z"]
+      formal_promotion_eval: false
+    - cycle_id: 2
+      train_window: ["2022-09-01T00:00:00Z", "2022-09-05T00:00:00Z"]
+      eval_window: ["2022-09-05T00:00:00Z", "2022-09-07T00:00:00Z"]
+      formal_promotion_eval: false
+    - cycle_id: 3
+      train_window: ["2022-09-01T00:00:00Z", "2022-09-07T00:00:00Z"]
+      eval_window: ["2022-09-07T00:00:00Z", "2022-09-09T00:00:00Z"]
+      formal_promotion_eval: true
+
+primary_split:
+  # Half-open intervals [start, end)
+  train: ["2022-09-01T00:00:00Z", "2022-09-07T00:00:00Z"]
+  val: ["2022-09-07T00:00:00Z", "2022-09-09T00:00:00Z"]
+  test: ["2022-09-09T00:00:00Z", "2022-09-11T00:00:00Z"]
+  tail_audit_start: "2022-09-11T00:00:00Z"
+
+inner_fedavg:
+  max_rounds: 20
+  local_epochs: 2
+  early_stopping_patience: 4
+  min_clients_quorum: 4
+  expected_clients: ["bank_A", "bank_B", "bank_C", "bank_D"]
+  fedprox_mu: 0.0
+  global_mlp:
+    hidden_dims: [128, 64, 32]
+    dropout: 0.2
+    normalization: "layernorm"
+    loss: "BCEWithLogitsLoss"
+    pos_weight_mode: "sqrt_neg_over_pos"
+    learning_rate: 1.0e-3
+    batch_size: 1024
+
+promotion_gates:
+  # Gate thresholds are validation-defined and must NOT be tuned on the test set.
+  require_schema_compatibility: true
+  require_finite_tensors: true
+  require_reproducibility_hashes: true
+  min_val_positives_per_bank: 20
+  min_global_pr_auc_delta: -0.005
+  max_per_bank_recall_regression: 0.03
+  max_fpr_alert_budget: 0.05
+  max_brier_score_regression: 0.02
+  max_record_level_epsilon: 16.0
+  max_client_level_epsilon: 32.0
+
+registry:
+  backend: "mlflow"
+  tracking_uri: "artifacts/models/mlruns"
+  registered_model_name: "finshield_global_mlp"
+  active_alias: "production"
+  previous_alias: "rollback_candidate"
+
+monitoring:
+  drift_psi_warning_threshold: 0.10
+  drift_psi_retrain_threshold: 0.20
+  max_client_rejection_rate: 0.10
+  never_bypass_promotion_gates: true
