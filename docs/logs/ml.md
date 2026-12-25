@@ -9,3 +9,5 @@
 2026-12-25 16:07 — Installed xgboost==2.1.3, shap==0.46.0, pandas==2.2.3, duckdb==1.2.0 into .venv
 2026-12-25 16:12 — Implemented ML-1 Day 2 features, local baselines, calibration, SHAP, runner, and E1 (11 modules + test_no_future_features.py, 32/32 tests green)
 2026-12-25 16:15 — Built 4-bank causal features (106.1s, schema_sha256 match) and ran E1 baselines (272.2s); added E1 run report and Day 2 handoff doc
+2026-12-25 16:59 — Implemented ML-2 Day 2 trust.py (dual-trigger median/MAD+cosine) and secagg_sim.py (P3 pairwise masks) + test_trust_and_secagg.py (36/36 tests green)
+2026-12-25 17:05 — Ran E2 (341.6s, best_round=6, pooled PR-AUC 0.0899 vs 0.0684 local) and E3 (242.5s, P0/P1/P2 RDP curves); added run report and Day 2 handoff doc
