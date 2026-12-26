@@ -14,3 +14,4 @@
 
 2026-12-26 11:21 — Implemented ML-1 Day 3: cross_bank_features.py (local M6 join), fusion.py (Graph XGBoost s_graph + val-only LR stacker + ring_score), e8_ablations.py, and test_fusion_and_cross_bank.py
 2026-12-26 12:20 — Fixed xgboost+sklearn load_model compat, ran real HI-Small E8 ablations (pooled full_fusion PR-AUC 0.1208 vs 0.0781 txn_only), and passed 41/41 pytest unit tests
+2026-12-26 13:44 — Completed ML-2 Day 3 (E4, MIA/E5, token_linkage, E7 + real-data tests 45/45 green), documented designs in docs/general/ and results in docs/runs/
