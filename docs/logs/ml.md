@@ -18,3 +18,4 @@
 2026-12-26 15:15 — Refined E8 (pooled full_fusion PR-AUC 0.1208->0.1446, bank_B 0.1162->0.2087 via val-only selection), E5 (P2 eps=4.362 + low-drift val check), and E7 CYCLE (combined_fusion blind rec@1%=91.89%, PR-AUC=0.1186)
 2026-12-27 01:36 — Completed ML-1 Day 4: fixed E8 threshold keys, added real-data test_leakage_and_chronology.py (51/51 green), ran 3-seed E1/E8 verification (full_fusion 0.1197±0.0250 vs txn_only 0.0686±0.0091), and signed off report/handoff
 2026-12-27 01:43 — Documented bank_A recall diagnostic in docs/general/bank_a_recall_diagnostic.md (95.6% of misses from synthetic HI-Small Bank 70; 98.0% recall on named patterns)
+2026-12-27 02:25 — Completed ML-2 Day 4: test_privacy_invariants.py + claims audit (55/55 green), 3-seed E2/E3 verification (local e3_privacy_utility.json generated), 3-cycle cumulative RDP check, and final ML sign-off

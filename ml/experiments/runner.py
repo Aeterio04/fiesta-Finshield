@@ -335,16 +335,223 @@ def run_ml1_multiseed_verification(
     return payload
 
 
+def run_ml2_multiseed_verification(
+    seeds: list[int] | None = None,
+    data_dir: Path = Path("artifacts/data"),
+    features_dir: Path = Path("artifacts/data/features"),
+    base_models_dir: Path = Path("artifacts/models"),
+    base_experiments_dir: Path = Path("artifacts/experiments"),
+    out_summary_json: Path = Path("artifacts/experiments/ml2_multiseed_summary.json"),
+    e2_max_rounds: int = 8,
+    e2_local_epochs: int = 1,
+    e2_batch_size: int = 2048,
+    e3_rounds: int = 3,
+    e3_neg_sample_ratio: float = 0.20,
+    n_bootstrap: int = 100,
+    reuse_primary_seed_42: bool = True,
+) -> dict[str, Any]:
+    """Run ML-2 Day 4 multi-seed verification ([42, 1337, 2025]) for E2, E3 & 3-cycle RDP."""
+    import yaml
+    from ml.experiments.e2_federated_uplift import run_e2_federated_uplift
+    from ml.experiments.e3_privacy_utility import run_e3_privacy_utility
+    from ml.privacy.privacy_accounting import CumulativePrivacyAccountant
+
+    torch.set_num_threads(2)
+    if seeds is None:
+        seeds = [int(s) for s in load_seeds_config().get("all_seeds", [42, 1337, 2025])]
+
+    e2_runs: dict[str, dict[str, Any]] = {}
+    e3_runs: dict[str, dict[str, Any]] = {}
+    multiseed_root = base_experiments_dir / "multiseed"
+    multiseed_root.mkdir(parents=True, exist_ok=True)
+
+    for s in seeds:
+        s_key = f"seed_{s}"
+        s_dir = multiseed_root / s_key
+        s_models = s_dir / "models"
+        s_e1 = s_dir / "e1_baselines.json"
+        if not s_e1.exists():
+            s_e1 = base_experiments_dir / "e1_baselines.json"
+
+        # E2
+        if reuse_primary_seed_42 and s == 42 and (base_experiments_dir / "e2_federated_uplift.json").exists():
+            print("[ML2-MultiSeed] Reusing existing frozen seed=42 E2 artifact.", flush=True)
+            e2_res = json.loads((base_experiments_dir / "e2_federated_uplift.json").read_text(encoding="utf-8"))
+        else:
+            print(f"[ML2-MultiSeed] Running E2 for seed={s} -> {s_dir}", flush=True)
+            e2_res = run_e2_federated_uplift(
+                data_dir=data_dir,
+                features_dir=features_dir,
+                models_dir=s_models,
+                e1_json=s_e1,
+                out_json=s_dir / "e2_federated_uplift.json",
+                max_rounds=e2_max_rounds,
+                local_epochs=e2_local_epochs,
+                batch_size=e2_batch_size,
+                seed=s,
+                n_bootstrap=n_bootstrap,
+            )
+        e2_runs[s_key] = e2_res
+
+        # E3 (also populates primary artifacts/experiments/e3_privacy_utility.json for seed=42 if missing)
+        primary_e3 = base_experiments_dir / "e3_privacy_utility.json"
+        if s == 42 and primary_e3.exists() and reuse_primary_seed_42:
+            print("[ML2-MultiSeed] Reusing existing seed=42 E3 artifact.", flush=True)
+            e3_res = json.loads(primary_e3.read_text(encoding="utf-8"))
+        elif s == 42:
+            print("[ML2-MultiSeed] Running primary seed=42 E3 -> artifacts/experiments/e3_privacy_utility.json", flush=True)
+            e3_res = run_e3_privacy_utility(
+                data_dir=data_dir,
+                features_dir=features_dir,
+                models_dir=base_models_dir,
+                out_json=primary_e3,
+                rounds=e3_rounds,
+                local_epochs=1,
+                batch_size=2048,
+                neg_sample_ratio=e3_neg_sample_ratio,
+                seed=s,
+            )
+        else:
+            print(f"[ML2-MultiSeed] Running E3 for seed={s} -> {s_dir}", flush=True)
+            e3_res = run_e3_privacy_utility(
+                data_dir=data_dir,
+                features_dir=features_dir,
+                models_dir=s_models,
+                out_json=s_dir / "e3_privacy_utility.json",
+                rounds=e3_rounds,
+                local_epochs=1,
+                batch_size=2048,
+                neg_sample_ratio=e3_neg_sample_ratio,
+                seed=s,
+            )
+        e3_runs[s_key] = e3_res
+
+    # Cumulative 3-cycle RDP accountant verification matching configs/mlops_schedule.yaml
+    sched = yaml.safe_load(Path("configs/mlops_schedule.yaml").read_text(encoding="utf-8"))
+    acct = CumulativePrivacyAccountant(record_delta=1.0e-5, client_delta=0.05)
+    cycle_trace: list[dict[str, Any]] = []
+    for cyc in sched["outer_cadence"]["cycles"]:
+        cid = int(cyc["cycle_id"])
+        acct.record_p2_cycle(
+            cycle_id=cid,
+            sample_rate=0.012,
+            noise_multiplier=1.1,
+            steps=75,
+            clipping_norm=1.0,
+            dataset_size=150_000,
+            epochs=1,
+            composition_period=f"cycles_1_to_{cid}",
+        )
+        acct.record_p1_round(
+            cycle_id=cid,
+            round_id=f"c{cid}_r01",
+            noise_multiplier=1.2,
+            clipping_norm=1.0,
+            steps=3,
+            sample_rate=1.0,
+            composition_period=f"cycles_1_to_{cid}",
+        )
+        cycle_trace.append(
+            {
+                "cycle_id": cid,
+                "train_window": cyc["train_window"],
+                "record_level_summary": acct.get_record_level_summary(),
+                "client_level_summary": acct.get_client_level_summary(),
+            }
+        )
+
+    # Aggregate E2 metrics across seeds
+    e2_pooled_pr = [e2_runs[f"seed_{s}"]["macro_summary"]["pooled_test_global_mlp"]["pr_auc"] for s in seeds]
+    e2_mean_bank_pr = [e2_runs[f"seed_{s}"]["macro_summary"]["mean_per_bank_test_pr_auc_global_mlp"] for s in seeds]
+    e2_uplift_pooled = [
+        e2_runs[f"seed_{s}"]["macro_summary"]["pooled_uplift_delta"]
+        for s in seeds
+        if e2_runs[f"seed_{s}"]["macro_summary"].get("pooled_uplift_delta") is not None
+    ]
+
+    # Aggregate E3 curve points by label
+    labels = [pt["label"] for pt in e3_runs[f"seed_{seeds[0]}"]["privacy_utility_curve"]]
+    e3_by_label: dict[str, Any] = {}
+    for lbl in labels:
+        pts = [
+            next(p for p in e3_runs[f"seed_{s}"]["privacy_utility_curve"] if p["label"] == lbl)
+            for s in seeds
+        ]
+        prs = [float(p["pooled_test_metrics"]["pr_auc"]) for p in pts]
+        eps_vals = []
+        for p in pts:
+            pa = p.get("privacy_accounting") or {}
+            rec_e = (pa.get("record_level_dp") or {}).get("epsilon")
+            cli_e = (pa.get("client_level_dp") or {}).get("epsilon")
+            if p["privacy_mode"] == "P2" and rec_e is not None:
+                eps_vals.append(float(rec_e))
+            elif p["privacy_mode"] == "P1" and cli_e is not None:
+                eps_vals.append(float(cli_e))
+        pa0 = pts[0].get("privacy_accounting") or {}
+        ref_ctx = (
+            pa0.get("record_level_dp")
+            if pts[0]["privacy_mode"] == "P2"
+            else (pa0.get("client_level_dp") if pts[0]["privacy_mode"] == "P1" else None)
+        )
+        e3_by_label[lbl] = {
+            "privacy_mode": pts[0]["privacy_mode"],
+            "pooled_test_pr_auc": summarize_multiseed_metrics(prs),
+            "epsilon_summary": summarize_multiseed_metrics(eps_vals) if eps_vals else None,
+            "reference_privacy_context": ref_ctx,
+        }
+
+    payload = {
+        "verification": "ML2_Day4_multiseed_E2_E3_and_3cycle_RDP",
+        "seeds": seeds,
+        "seed_config_source": "configs/seeds.yaml",
+        "reused_primary_seed_42": bool(reuse_primary_seed_42),
+        "e2_summary": {
+            "pooled_test_pr_auc": summarize_multiseed_metrics(e2_pooled_pr),
+            "mean_per_bank_test_pr_auc": summarize_multiseed_metrics(e2_mean_bank_pr),
+            "pooled_uplift_vs_local_mlp": summarize_multiseed_metrics(e2_uplift_pooled) if e2_uplift_pooled else None,
+        },
+        "e3_summary": {
+            "by_operating_point": e3_by_label,
+        },
+        "cumulative_3_cycle_rdp_verification": {
+            "monotonic_record_level": all(
+                cycle_trace[i]["record_level_summary"]["epsilon"] >= cycle_trace[i - 1]["record_level_summary"]["epsilon"]
+                for i in range(1, len(cycle_trace))
+            ),
+            "monotonic_client_level": all(
+                cycle_trace[i]["client_level_summary"]["epsilon"] >= cycle_trace[i - 1]["client_level_summary"]["epsilon"]
+                for i in range(1, len(cycle_trace))
+            ),
+            "cycles": cycle_trace,
+        },
+        "honest_claims_note": (
+            "E3 P1/P2 epsilon figures are always paired with mechanism, privacy_unit, delta, accountant, "
+            "sample_rate, and composition_period. Record-level P2 protects single rows, NOT entities. "
+            "P3 is a pairwise-mask simulation, not production SecAgg+."
+        ),
+    }
+    save_experiment_artifact(payload, out_summary_json)
+    print(f"[ML2-MultiSeed] Saved summary -> {out_summary_json}", flush=True)
+    return payload
+
+
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Run ML-1 Day 4 multi-seed verification for E1 and E8.")
+    parser = argparse.ArgumentParser(description="Run Day 4 multi-seed verification (ML-1 or ML-2).")
+    parser.add_argument("--track", choices=("ml1", "ml2"), default="ml1")
     parser.add_argument("--seeds", type=int, nargs="*", default=None)
     parser.add_argument("--n-bootstrap", type=int, default=200)
     parser.add_argument("--mlp-max-epochs", type=int, default=12)
     args = parser.parse_args()
-    run_ml1_multiseed_verification(
-        seeds=args.seeds,
-        n_bootstrap=args.n_bootstrap,
-        mlp_max_epochs=args.mlp_max_epochs,
-    )
+    if args.track == "ml1":
+        run_ml1_multiseed_verification(
+            seeds=args.seeds,
+            n_bootstrap=args.n_bootstrap,
+            mlp_max_epochs=args.mlp_max_epochs,
+        )
+    else:
+        run_ml2_multiseed_verification(
+            seeds=args.seeds,
+            n_bootstrap=min(args.n_bootstrap, 100),
+        )
