@@ -1,0 +1,57 @@
+# Declarative BankAdapter specification for IBM AML-Data HI-Small (PRD 2.3 & 20.3)
+adapter_version: "1.0.0"
+dataset_format: "hi_small_canonical"
+allow_silent_usd_conversion: false
+
+expected_raw_header:
+  - "Timestamp"
+  - "From Bank"
+  - "Account"
+  - "To Bank"
+  - "Account"
+  - "Amount Received"
+  - "Receiving Currency"
+  - "Amount Paid"
+  - "Payment Currency"
+  - "Payment Format"
+  - "Is Laundering"
+
+# Positional rename resolves duplicate 'Account' headers deterministically
+positional_renames:
+  0: "timestamp"
+  1: "from_bank"
+  2: "src_account"
+  3: "to_bank"
+  4: "dst_account"
+  5: "amount_received"
+  6: "receiving_currency"
+  7: "amount_paid"
+  8: "payment_currency"
+  9: "payment_format"
+  10: "is_laundering"
+
+# Fallback name mapping when input has already been uniquely named
+column_mapping:
+  Timestamp: "timestamp"
+  "From Bank": "from_bank"
+  Account: "src_account"
+  "Account.1": "dst_account"
+  "To Bank": "to_bank"
+  "Amount Received": "amount_received"
+  "Receiving Currency": "receiving_currency"
+  "Amount Paid": "amount_paid"
+  "Payment Currency": "payment_currency"
+  "Payment Format": "payment_format"
+  "Is Laundering": "is_laundering"
+
+string_id_columns:
+  - "from_bank"
+  - "src_account"
+  - "to_bank"
+  - "dst_account"
+
+timestamp_formats:
+  - "%Y/%m/%d %H:%M"
+  - "%Y-%m-%d %H:%M:%S"
+  - "%Y-%m-%dT%H:%M:%SZ"
+source_timezone: "UTC"
