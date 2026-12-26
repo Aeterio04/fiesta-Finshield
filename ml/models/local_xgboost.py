@@ -181,7 +181,15 @@ class LocalXGBoostModel:
             feature_set_name=str(meta.get("feature_set_name", "shared_core_plus_local_graph")),
         )
         clf = xgb.XGBClassifier()
-        clf.load_model(str(model_path))
+        try:
+            clf.load_model(str(model_path))
+        except AttributeError:
+            # Compatibility workaround for xgboost==2.1.3 + scikit-learn==1.6.1
+            # where XGBClassifier.load_model triggers missing __sklearn_tags__.
+            booster = xgb.Booster()
+            booster.load_model(str(model_path))
+            clf._Booster = booster
+            clf.n_classes_ = 2
         obj.model = clf
         obj.train_metadata = meta
         return obj

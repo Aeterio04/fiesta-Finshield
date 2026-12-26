@@ -11,3 +11,6 @@
 2026-12-25 16:15 — Built 4-bank causal features (106.1s, schema_sha256 match) and ran E1 baselines (272.2s); added E1 run report and Day 2 handoff doc
 2026-12-25 16:59 — Implemented ML-2 Day 2 trust.py (dual-trigger median/MAD+cosine) and secagg_sim.py (P3 pairwise masks) + test_trust_and_secagg.py (36/36 tests green)
 2026-12-25 17:05 — Ran E2 (341.6s, best_round=6, pooled PR-AUC 0.0899 vs 0.0684 local) and E3 (242.5s, P0/P1/P2 RDP curves); added run report and Day 2 handoff doc
+
+2026-12-26 11:21 — Implemented ML-1 Day 3: cross_bank_features.py (local M6 join), fusion.py (Graph XGBoost s_graph + val-only LR stacker + ring_score), e8_ablations.py, and test_fusion_and_cross_bank.py
+2026-12-26 12:20 — Fixed xgboost+sklearn load_model compat, ran real HI-Small E8 ablations (pooled full_fusion PR-AUC 0.1208 vs 0.0781 txn_only), and passed 41/41 pytest unit tests
