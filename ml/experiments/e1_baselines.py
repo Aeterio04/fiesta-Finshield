@@ -77,6 +77,7 @@ def run_e1_baselines(
     features_dir: Path = Path("artifacts/data/features"),
     models_dir: Path = Path("artifacts/models"),
     out_json: Path = Path("artifacts/experiments/e1_baselines.json"),
+    preds_dir: Path | None = None,
     seed: int | None = None,
     n_bootstrap: int = 200,
     mlp_max_epochs: int = 12,
@@ -90,7 +91,7 @@ def run_e1_baselines(
     schema_manifest = json.loads((data_dir / "feature_schema_manifest.json").read_text(encoding="utf-8"))
     mlp_scaler = load_mlp_scaler(data_dir / "mlp_feature_scaler.json")
 
-    preds_dir = data_dir / "predictions"
+    preds_dir = preds_dir if preds_dir is not None else (data_dir / "predictions")
     preds_dir.mkdir(parents=True, exist_ok=True)
     models_dir.mkdir(parents=True, exist_ok=True)
 

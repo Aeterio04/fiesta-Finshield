@@ -101,11 +101,13 @@ def _build_bank_ablation_and_alerts(
     preds_dir: Path,
     models_dir: Path,
     m6_hints_dir: Path,
+    global_preds_dir: Path | None = None,
     seed: int = 42,
     n_bootstrap: int = 200,
     top_k_alerts: int = 10,
 ) -> tuple[dict[str, Any], dict[str, dict[str, np.ndarray]], list[dict[str, Any]]]:
     """Run E8 ablations and generate top-K alert payloads for one bank."""
+    g_preds_dir = global_preds_dir if global_preds_dir is not None else preds_dir
     tr_shared = pl.read_parquet(features_dir / f"{bank_id}_train_shared.parquet")
     va_shared = pl.read_parquet(features_dir / f"{bank_id}_val_shared.parquet")
     te_shared = pl.read_parquet(features_dir / f"{bank_id}_test_shared.parquet")
@@ -117,8 +119,8 @@ def _build_bank_ablation_and_alerts(
     va_e1 = pl.read_parquet(preds_dir / f"{bank_id}_val_e1_preds.parquet")
     te_e1 = pl.read_parquet(preds_dir / f"{bank_id}_test_e1_preds.parquet")
 
-    va_global = pl.read_parquet(preds_dir / f"{bank_id}_val_global_preds.parquet")
-    te_global = pl.read_parquet(preds_dir / f"{bank_id}_test_global_preds.parquet")
+    va_global = pl.read_parquet(g_preds_dir / f"{bank_id}_val_global_preds.parquet")
+    te_global = pl.read_parquet(g_preds_dir / f"{bank_id}_test_global_preds.parquet")
 
     y_tr = tr_shared["is_laundering"].to_numpy().astype(np.int32)
     y_va = va_shared["is_laundering"].to_numpy().astype(np.int32)
@@ -208,8 +210,8 @@ def _build_bank_ablation_and_alerts(
     # Load validation-frozen thresholds from E1 calibration bundle when available.
     cal_path = models_dir / f"calibration_{bank_id}.json"
     cal_bundle = load_calibration_bundle(cal_path) if cal_path.exists() else {}
-    local_xgb_thresholds = cal_bundle.get("local_xgb", {}).get("thresholds")
-    local_xgb_shared_thresholds = cal_bundle.get("local_xgb_shared", {}).get("thresholds")
+    local_xgb_thresholds = cal_bundle.get("local_xgboost", {}).get("thresholds")
+    local_xgb_shared_thresholds = cal_bundle.get("local_xgboost_shared_only", {}).get("thresholds")
 
     # Compute ring score on test set.
     ring_scores_te = compute_ring_score(
@@ -320,6 +322,7 @@ def run_e8_ablations(
     m6_hints_dir: Path = Path("artifacts/data/m6_hints"),
     out_ablation_path: Path = Path("artifacts/experiments/e8_ablations.json"),
     out_alerts_path: Path = Path("artifacts/experiments/investigation_alerts.json"),
+    global_preds_dir: Path | None = None,
     seed: int | None = None,
     n_bootstrap: int = 200,
 ) -> dict[str, Any]:
@@ -342,6 +345,7 @@ def run_e8_ablations(
             preds_dir=preds_dir,
             models_dir=models_dir,
             m6_hints_dir=m6_hints_dir,
+            global_preds_dir=global_preds_dir,
             seed=seed,
             n_bootstrap=n_bootstrap,
         )

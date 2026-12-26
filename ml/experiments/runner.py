@@ -154,3 +154,197 @@ def save_experiment_artifact(payload: dict[str, Any], out_path: Path) -> None:
     }
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(enriched, indent=2), encoding="utf-8")
+
+
+def summarize_multiseed_metrics(values: list[float]) -> dict[str, float]:
+    """Aggregate a scalar metric across locked seeds (mean, sample std, min, max)."""
+    arr = np.asarray(values, dtype=np.float64)
+    if arr.size == 0:
+        raise ValueError("Cannot summarize empty seed metric list.")
+    std = float(arr.std(ddof=1)) if arr.size > 1 else 0.0
+    return {
+        "n_seeds": int(arr.size),
+        "mean": float(arr.mean()),
+        "std": std,
+        "min": float(arr.min()),
+        "max": float(arr.max()),
+        "values": [float(v) for v in arr],
+    }
+
+
+def run_ml1_multiseed_verification(
+    seeds: list[int] | None = None,
+    data_dir: Path = Path("artifacts/data"),
+    features_dir: Path = Path("artifacts/data/features"),
+    base_models_dir: Path = Path("artifacts/models"),
+    base_experiments_dir: Path = Path("artifacts/experiments"),
+    out_summary_json: Path = Path("artifacts/experiments/ml1_multiseed_summary.json"),
+    n_bootstrap: int = 200,
+    mlp_max_epochs: int = 12,
+    reuse_primary_seed_42: bool = True,
+) -> dict[str, Any]:
+    """Run multi-seed verification ([42, 1337, 2025]) for E1 and E8 without clobbering seed=42."""
+    from ml.experiments.e1_baselines import run_e1_baselines
+    from ml.experiments.e8_ablations import run_e8_ablations
+
+    if seeds is None:
+        seeds = [int(s) for s in load_seeds_config().get("all_seeds", [42, 1337, 2025])]
+
+    e1_runs: dict[str, dict[str, Any]] = {}
+    e8_runs: dict[str, dict[str, Any]] = {}
+    global_preds_dir = data_dir / "predictions"
+    multiseed_root = base_experiments_dir / "multiseed"
+    multiseed_root.mkdir(parents=True, exist_ok=True)
+
+    for s in seeds:
+        s_key = f"seed_{s}"
+        if reuse_primary_seed_42 and s == 42 and (base_experiments_dir / "e1_baselines.json").exists() and (base_experiments_dir / "e8_ablations.json").exists():
+            print(f"[MultiSeed] Reusing existing frozen seed=42 E1/E8 artifacts.", flush=True)
+            e1_res = json.loads((base_experiments_dir / "e1_baselines.json").read_text(encoding="utf-8"))
+            e8_res = json.loads((base_experiments_dir / "e8_ablations.json").read_text(encoding="utf-8"))
+        else:
+            s_dir = multiseed_root / s_key
+            s_models = s_dir / "models"
+            s_preds = s_dir / "predictions"
+            s_e1_json = s_dir / "e1_baselines.json"
+            s_e8_json = s_dir / "e8_ablations.json"
+            s_alerts_json = s_dir / "investigation_alerts.json"
+
+            print(f"[MultiSeed] Running E1 for seed={s} -> {s_dir}", flush=True)
+            e1_res = run_e1_baselines(
+                data_dir=data_dir,
+                features_dir=features_dir,
+                models_dir=s_models,
+                out_json=s_e1_json,
+                preds_dir=s_preds,
+                seed=s,
+                n_bootstrap=n_bootstrap,
+                mlp_max_epochs=mlp_max_epochs,
+            )
+            print(f"[MultiSeed] Running E8 for seed={s} -> {s_dir}", flush=True)
+            e8_res = run_e8_ablations(
+                features_dir=features_dir,
+                preds_dir=s_preds,
+                models_dir=s_models,
+                out_ablation_path=s_e8_json,
+                out_alerts_path=s_alerts_json,
+                global_preds_dir=global_preds_dir,
+                seed=s,
+                n_bootstrap=n_bootstrap,
+            )
+        e1_runs[s_key] = e1_res
+        e8_runs[s_key] = e8_res
+
+    banks = ["bank_A", "bank_B", "bank_C", "bank_D"]
+    e1_summary: dict[str, Any] = {
+        "pooled_test_pr_auc": {
+            "local_xgboost": summarize_multiseed_metrics(
+                [e1_runs[f"seed_{s}"]["macro_summary"]["pooled_test_local_xgboost"]["pr_auc"] for s in seeds]
+            ),
+            "local_only_mlp": summarize_multiseed_metrics(
+                [e1_runs[f"seed_{s}"]["macro_summary"]["pooled_test_local_only_mlp"]["pr_auc"] for s in seeds]
+            ),
+        },
+        "mean_per_bank_test_pr_auc": {
+            m: summarize_multiseed_metrics(
+                [e1_runs[f"seed_{s}"]["macro_summary"]["mean_per_bank_test_pr_auc"][m] for s in seeds]
+            )
+            for m in ("local_xgboost", "local_xgboost_shared_only", "local_only_mlp")
+        },
+        "per_bank": {
+            b: {
+                m: {
+                    "pr_auc": summarize_multiseed_metrics(
+                        [e1_runs[f"seed_{s}"]["banks"][b][m]["test_metrics"]["pr_auc"] for s in seeds]
+                    ),
+                    "recall_at_1pct_fpr": summarize_multiseed_metrics(
+                        [
+                            e1_runs[f"seed_{s}"]["banks"][b][m]["test_metrics"]["threshold_metrics"]["fpr_0.010"]["recall"]
+                            for s in seeds
+                        ]
+                    ),
+                    "recall_at_5pct_fpr": summarize_multiseed_metrics(
+                        [
+                            e1_runs[f"seed_{s}"]["banks"][b][m]["test_metrics"]["threshold_metrics"]["fpr_0.050"]["recall"]
+                            for s in seeds
+                        ]
+                    ),
+                }
+                for m in ("local_xgboost", "local_xgboost_shared_only", "local_only_mlp")
+            }
+            for b in banks
+        },
+    }
+
+    e8_summary: dict[str, Any] = {
+        "pooled_test_pr_auc": {
+            ab: summarize_multiseed_metrics([e8_runs[f"seed_{s}"]["pooled"][ab]["pr_auc"] for s in seeds])
+            for ab in ("txn_only", "plus_local_graph", "plus_cross_bank_graph", "full_fusion")
+        },
+        "pooled_test_roc_auc": {
+            ab: summarize_multiseed_metrics([e8_runs[f"seed_{s}"]["pooled"][ab]["roc_auc"] for s in seeds])
+            for ab in ("txn_only", "plus_local_graph", "plus_cross_bank_graph", "full_fusion")
+        },
+        "per_bank_full_fusion": {
+            b: {
+                "pr_auc": summarize_multiseed_metrics(
+                    [e8_runs[f"seed_{s}"]["per_bank"][b]["ablations"]["full_fusion"]["pr_auc"] for s in seeds]
+                ),
+                "recall_at_1pct_fpr": summarize_multiseed_metrics(
+                    [
+                        e8_runs[f"seed_{s}"]["per_bank"][b]["ablations"]["full_fusion"]["threshold_metrics"]["fpr_0.010"]["recall"]
+                        for s in seeds
+                    ]
+                ),
+                "recall_at_5pct_fpr": summarize_multiseed_metrics(
+                    [
+                        e8_runs[f"seed_{s}"]["per_bank"][b]["ablations"]["full_fusion"]["threshold_metrics"]["fpr_0.050"]["recall"]
+                        for s in seeds
+                    ]
+                ),
+            }
+            for b in banks
+        },
+        "per_bank_txn_only_recall_at_1pct_fpr": {
+            b: summarize_multiseed_metrics(
+                [
+                    e8_runs[f"seed_{s}"]["per_bank"][b]["ablations"]["txn_only"]["threshold_metrics"]["fpr_0.010"]["recall"]
+                    for s in seeds
+                ]
+            )
+            for b in banks
+            if "fpr_0.010" in e8_runs[f"seed_{seeds[0]}"]["per_bank"][b]["ablations"]["txn_only"].get("threshold_metrics", {})
+        },
+    }
+
+    payload = {
+        "verification": "ML1_Day4_multiseed_E1_E8",
+        "seeds": seeds,
+        "seed_config_source": "configs/seeds.yaml",
+        "reused_primary_seed_42": bool(reuse_primary_seed_42),
+        "e1_summary": e1_summary,
+        "e8_summary": e8_summary,
+        "notes": (
+            "E8 uses the frozen E2 GlobalMLP predictions (seed=42) across E1/E8 seeds; "
+            "per-seed variation captures local XGBoost, local MLP, GraphXGBoost, calibration, "
+            "and LR fusion stacker variance. Re-run after BE-1 merges live M6 hints."
+        ),
+    }
+    save_experiment_artifact(payload, out_summary_json)
+    print(f"[MultiSeed] Saved summary -> {out_summary_json}", flush=True)
+    return payload
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Run ML-1 Day 4 multi-seed verification for E1 and E8.")
+    parser.add_argument("--seeds", type=int, nargs="*", default=None)
+    parser.add_argument("--n-bootstrap", type=int, default=200)
+    parser.add_argument("--mlp-max-epochs", type=int, default=12)
+    args = parser.parse_args()
+    run_ml1_multiseed_verification(
+        seeds=args.seeds,
+        n_bootstrap=args.n_bootstrap,
+        mlp_max_epochs=args.mlp_max_epochs,
+    )
