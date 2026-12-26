@@ -24,6 +24,8 @@ from typing import Any
 import numpy as np
 import polars as pl
 
+from sklearn.metrics import average_precision_score
+
 from ml.experiments.runner import (
     bootstrap_pr_auc_ci,
     compute_classification_metrics,
@@ -129,10 +131,20 @@ def _build_bank_ablation_and_alerts(
     cb_va, cb_va_meta = _load_bank_cross_bank_matrix(bank_id, "val", va_shared["raw_row_id"], m6_hints_dir, token_map_path)
     cb_te, cb_te_meta = _load_bank_cross_bank_matrix(bank_id, "test", te_shared["raw_row_id"], m6_hints_dir, token_map_path)
 
-    # 1. `s_local` (plus_local_graph) and `txn_only` from E1 predictions.
-    s_local_va = va_e1["s_local_xgb_cal"].to_numpy().astype(np.float64)
-    s_local_te = te_e1["s_local_xgb_cal"].to_numpy().astype(np.float64)
+    # 1. `txn_only` vs `plus_local_graph` from E1 predictions; choose `s_local` strictly on `val` PR-AUC.
+    s_txn_va = va_e1["s_local_xgb_shared_cal"].to_numpy().astype(np.float64)
     s_txn_te = te_e1["s_local_xgb_shared_cal"].to_numpy().astype(np.float64)
+    s_lg_va = va_e1["s_local_xgb_cal"].to_numpy().astype(np.float64)
+    s_lg_te = te_e1["s_local_xgb_cal"].to_numpy().astype(np.float64)
+
+    val_pr_txn = float(average_precision_score(y_va, s_txn_va))
+    val_pr_lg = float(average_precision_score(y_va, s_lg_va))
+    if val_pr_txn > val_pr_lg:
+        selected_s_local_source = "local_xgb_shared_txn_only"
+        s_local_va, s_local_te = s_txn_va, s_txn_te
+    else:
+        selected_s_local_source = "local_xgb_plus_local_graph"
+        s_local_va, s_local_te = s_lg_va, s_lg_te
 
     # 2. `s_global` from E2 Global MLP predictions.
     s_global_va = va_global["s_global_cal"].to_numpy().astype(np.float64)
@@ -151,12 +163,44 @@ def _build_bank_ablation_and_alerts(
     s_graph_va = graph_xgb.predict_proba(X_graph_va)
     s_graph_te = graph_xgb.predict_proba(X_graph_te)
 
-    # 4. Full Fusion via per-bank Logistic Regression stacker (validation-only fit).
+    # 4. Full Fusion via per-bank Logistic Regression stacker (val-only OOF C-selection + threshold freeze).
     X_fusion_va = build_fusion_matrix(s_local_va, s_global_va, s_graph_va, cb_va)
     X_fusion_te = build_fusion_matrix(s_local_te, s_global_te, s_graph_te, cb_te)
 
-    stacker = LocalFusionStacker(bank_id=bank_id, feature_names=FUSION_INPUT_COLUMNS, seed=seed)
-    stacker_meta = stacker.fit(X_fusion_va, y_va, fit_split_name="val")
+    best_stacker: LocalFusionStacker | None = None
+    best_stacker_meta: dict[str, Any] = {}
+    c_search_results: list[dict[str, float]] = []
+    for c_cand in (0.01, 0.1, 1.0, 10.0):
+        cand = LocalFusionStacker(bank_id=bank_id, feature_names=FUSION_INPUT_COLUMNS, c_reg=c_cand, seed=seed)
+        c_meta = cand.fit(X_fusion_va, y_va, fit_split_name="val")
+        c_search_results.append(
+            {
+                "c_reg": float(c_cand),
+                "val_oof_pr_auc": float(c_meta["val_oof_pr_auc"]),
+                "val_oof_brier_score": float(c_meta["val_oof_brier_score"]),
+            }
+        )
+        if best_stacker is None:
+            best_stacker, best_stacker_meta = cand, c_meta
+        else:
+            better_pr = c_meta["val_oof_pr_auc"] > best_stacker_meta["val_oof_pr_auc"] + 1e-6
+            tied_better_brier = (
+                abs(c_meta["val_oof_pr_auc"] - best_stacker_meta["val_oof_pr_auc"]) <= 1e-6
+                and c_meta["val_oof_brier_score"] < best_stacker_meta["val_oof_brier_score"]
+            )
+            if better_pr or tied_better_brier:
+                best_stacker, best_stacker_meta = cand, c_meta
+
+    assert best_stacker is not None
+    stacker = best_stacker
+    stacker_meta = {
+        **best_stacker_meta,
+        "selected_s_local_source": selected_s_local_source,
+        "val_pr_auc_txn_only": val_pr_txn,
+        "val_pr_auc_plus_local_graph": val_pr_lg,
+        "c_reg_grid_search_val_oof": c_search_results,
+    }
+    stacker.metadata = stacker_meta
     stacker.save(models_dir / f"fusion_lr_{bank_id}.json")
 
     s_fused_te = stacker.predict_proba(X_fusion_te)
@@ -190,8 +234,8 @@ def _build_bank_ablation_and_alerts(
                 "pr_auc_bootstrap_ci": bootstrap_pr_auc_ci(y_te, s_txn_te, n_bootstrap=n_bootstrap, seed=seed),
             },
             "plus_local_graph": {
-                **compute_classification_metrics(y_te, s_local_te, local_xgb_thresholds),
-                "pr_auc_bootstrap_ci": bootstrap_pr_auc_ci(y_te, s_local_te, n_bootstrap=n_bootstrap, seed=seed),
+                **compute_classification_metrics(y_te, s_lg_te, local_xgb_thresholds),
+                "pr_auc_bootstrap_ci": bootstrap_pr_auc_ci(y_te, s_lg_te, n_bootstrap=n_bootstrap, seed=seed),
             },
             "plus_cross_bank_graph": {
                 **compute_classification_metrics(y_te, s_graph_te),
@@ -206,7 +250,7 @@ def _build_bank_ablation_and_alerts(
 
     pooled_arrays = {
         "txn_only": {"y": y_te, "p": s_txn_te},
-        "plus_local_graph": {"y": y_te, "p": s_local_te},
+        "plus_local_graph": {"y": y_te, "p": s_lg_te},
         "plus_cross_bank_graph": {"y": y_te, "p": s_graph_te},
         "full_fusion": {"y": y_te, "p": s_fused_te},
     }
@@ -229,7 +273,7 @@ def _build_bank_ablation_and_alerts(
             X_full=X_te_full[top_idx],
             feature_names=local_xgb.feature_names,
             row_ids=te_row_ids[top_idx],
-            scores=s_local_te[top_idx],
+            scores=s_lg_te[top_idx],
             top_k_alerts=int(top_idx.size),
             top_k_features=5,
         )

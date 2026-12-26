@@ -567,6 +567,7 @@ def main() -> None:
     parser.add_argument("--seeding-bank", type=str, default="bank_D")
     parser.add_argument("--phase1-rounds", type=int, default=4)
     parser.add_argument("--phase2-rounds", type=int, default=4)
+    parser.add_argument("--out-json", type=str, default="artifacts/experiments/e7_heldout_typology.json")
     parser.add_argument("--seed", type=int, default=None)
     args = parser.parse_args()
     run_e7_heldout_typology(
@@ -574,6 +575,7 @@ def main() -> None:
         seeding_bank=args.seeding_bank,
         phase1_rounds=args.phase1_rounds,
         phase2_rounds=args.phase2_rounds,
+        out_json=Path(args.out_json),
         seed=args.seed,
     )
 

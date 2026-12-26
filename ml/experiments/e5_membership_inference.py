@@ -246,12 +246,15 @@ def run_e5_membership_inference(
     models_dir: Path = Path("artifacts/models"),
     out_json: Path = Path("artifacts/experiments/e5_membership_inference.json"),
     n_neg_per_side: int = 5000,
-    p2_max_rows_per_bank: int = 80_000,
-    p2_rounds: int = 2,
-    p2_noise_multiplier: float = 1.1,
+    p2_max_rows_per_bank: int = 150_000,
+    p2_rounds: int = 6,
+    p2_noise_multiplier: float = 0.75,
+    p2_lr: float = 3.0e-3,
+    p2_batch_size: int = 2048,
     seed: int | None = None,
 ) -> dict[str, Any]:
     """Run full E5 MIA comparison (P0 Local, P0 Global, P2 Opacus DP, Overfit Stress Test)."""
+    torch.set_num_threads(2)
     t0 = time.perf_counter()
     eff_seed = int(seed if seed is not None else load_seeds_config().get("primary_seed", 42))
     set_all_seeds(eff_seed)
@@ -275,6 +278,8 @@ def run_e5_membership_inference(
 
     X_tr_all = np.vstack([bank_train[b]["X"] for b in CONSORTIUM_CLIENTS])
     y_tr_all = np.concatenate([bank_train[b]["y"] for b in CONSORTIUM_CLIENTS])
+    X_va_all = np.vstack([bank_val[b]["X"] for b in CONSORTIUM_CLIENTS])
+    y_va_all = np.concatenate([bank_val[b]["y"] for b in CONSORTIUM_CLIENTS])
     X_te_all = np.vstack([bank_test[b]["X"] for b in CONSORTIUM_CLIENTS])
     y_te_all = np.concatenate([bank_test[b]["y"] for b in CONSORTIUM_CLIENTS])
 
@@ -282,6 +287,8 @@ def run_e5_membership_inference(
     n_pos_eval = min(int((y_tr_all == 1).sum()), int((y_te_all == 1).sum()))
     X_mem_p0, y_mem_p0, _ = _sample_balanced_slice(X_tr_all, y_tr_all, n_pos_eval, n_neg_per_side, rng)
     X_nonmem, y_nonmem, _ = _sample_balanced_slice(X_te_all, y_te_all, n_pos_eval, n_neg_per_side, rng)
+    n_pos_val = min(int((y_tr_all == 1).sum()), int((y_va_all == 1).sum()))
+    X_nonmem_val, y_nonmem_val, _ = _sample_balanced_slice(X_va_all, y_va_all, n_pos_val, n_neg_per_side, rng)
 
     results: dict[str, Any] = {}
 
@@ -304,15 +311,21 @@ def run_e5_membership_inference(
     global_ckpt = models_dir / "global_mlp_e2_fedavg.pt"
     if global_ckpt.exists():
         w_global = _load_clean_checkpoint_weights(global_ckpt)
-        results["global_mlp_e2_p0"] = evaluate_membership_inference(
+        p0_mia = evaluate_membership_inference(
             _predict_probs(w_global, X_mem_p0), y_mem_p0, _predict_probs(w_global, X_nonmem), y_nonmem, seed=eff_seed
         )
+        p0_mia["train_vs_val_low_drift"] = evaluate_membership_inference(
+            _predict_probs(w_global, X_mem_p0), y_mem_p0, _predict_probs(w_global, X_nonmem_val), y_nonmem_val, seed=eff_seed
+        )
+        results["global_mlp_e2_p0"] = p0_mia
         print(
-            f"[E5] global_mlp_e2_p0     | loss_AUC={results['global_mlp_e2_p0']['loss_attack_auc']:.4f} "
-            f"| lr_AUC={results['global_mlp_e2_p0']['lr_attack_auc']:.4f}"
+            f"[E5] global_mlp_e2_p0     | loss_AUC={p0_mia['loss_attack_auc']:.4f} "
+            f"| lr_AUC={p0_mia['lr_attack_auc']:.4f} "
+            f"| vs_val_lr_AUC={p0_mia['train_vs_val_low_drift']['lr_attack_auc']:.4f}",
+            flush=True,
         )
 
-    # 3. Fresh real 4-bank P2 Opacus DP-SGD Global MLP
+    # 3. Fresh real 4-bank P2 Opacus DP-SGD Global MLP (tuned to useful eps ~4-8 within budget=16)
     w_p2, p2_privacy, p2_member_pack = _train_real_p2_dp_model(
         bank_train=bank_train,
         bank_val=bank_val,
@@ -320,11 +333,11 @@ def run_e5_membership_inference(
         max_rows_per_bank=p2_max_rows_per_bank,
         rounds=p2_rounds,
         local_epochs=1,
-        batch_size=1024,
+        batch_size=p2_batch_size,
         noise_multiplier=p2_noise_multiplier,
         max_grad_norm=1.0,
         delta=1.0e-5,
-        lr=1.0e-3,
+        lr=p2_lr,
         seed=eff_seed,
     )
     X_mem_p2_pool = np.vstack(p2_member_pack["X_list"])
@@ -333,12 +346,17 @@ def run_e5_membership_inference(
     p2_mia = evaluate_membership_inference(
         _predict_probs(w_p2, X_mem_p2), y_mem_p2, _predict_probs(w_p2, X_nonmem), y_nonmem, seed=eff_seed
     )
+    p2_mia["train_vs_val_low_drift"] = evaluate_membership_inference(
+        _predict_probs(w_p2, X_mem_p2), y_mem_p2, _predict_probs(w_p2, X_nonmem_val), y_nonmem_val, seed=eff_seed
+    )
     p2_mia["privacy_context"] = p2_privacy
     results["global_mlp_p2_dp_sgd"] = p2_mia
     print(
         f"[E5] global_mlp_p2_dp_sgd | loss_AUC={p2_mia['loss_attack_auc']:.4f} "
         f"| lr_AUC={p2_mia['lr_attack_auc']:.4f} "
-        f"| eps={p2_privacy['record_level_summary']['epsilon']:.3f}"
+        f"| vs_val_lr_AUC={p2_mia['train_vs_val_low_drift']['lr_attack_auc']:.4f} "
+        f"| eps={p2_privacy['record_level_summary']['epsilon']:.3f}",
+        flush=True,
     )
 
     # 4. Controlled Overfit Stress Test (positive control proving MIA detects real leakage)
@@ -382,10 +400,20 @@ def run_e5_membership_inference(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run FinShield E5 MIA + P2 DP + Overfit stress test.")
     parser.add_argument("--seed", type=int, default=None)
-    parser.add_argument("--p2-rows", type=int, default=80_000)
-    parser.add_argument("--p2-rounds", type=int, default=2)
+    parser.add_argument("--p2-rows", type=int, default=150_000)
+    parser.add_argument("--p2-rounds", type=int, default=6)
+    parser.add_argument("--p2-noise", type=float, default=0.75)
+    parser.add_argument("--p2-lr", type=float, default=3.0e-3)
+    parser.add_argument("--p2-batch-size", type=int, default=2048)
     args = parser.parse_args()
-    run_e5_membership_inference(p2_max_rows_per_bank=args.p2_rows, p2_rounds=args.p2_rounds, seed=args.seed)
+    run_e5_membership_inference(
+        p2_max_rows_per_bank=args.p2_rows,
+        p2_rounds=args.p2_rounds,
+        p2_noise_multiplier=args.p2_noise,
+        p2_lr=args.p2_lr,
+        p2_batch_size=args.p2_batch_size,
+        seed=args.seed,
+    )
 
 
 if __name__ == "__main__":

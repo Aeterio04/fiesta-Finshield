@@ -5,14 +5,20 @@
 - **Command:** `.\.venv\Scripts\python -m ml.experiments.e8_ablations` (runtime: `2m49s`)
 - **Result:** Passed. `41 / 41` unit tests green (`pytest tests/unit`).
 
-## Pooled Test Metrics (`seed=42`, 200-sample stratified bootstrap CI)
+## Pooled Test Metrics (`seed=42`, 200-sample stratified bootstrap CI, Refined Val-Only Selection)
 
 | Ablation | Test PR-AUC | 95% CI | Test ROC-AUC | Brier |
 |---|---:|---:|---:|---:|
 | `txn_only` | `0.0781` | `[0.0706, 0.0862]` | `0.9709` | `0.00201` |
 | `plus_local_graph` | `0.0714` | `[0.0635, 0.0809]` | `0.9715` | `0.00262` |
 | `plus_cross_bank_graph` (`s_graph`, pre-M6) | `0.0242` | `[0.0172, 0.0350]` | `0.7599` | `0.00109` |
-| **`full_fusion` (LR stacker)** | **`0.1208`** | **`[0.1058, 0.1424]`** | **`0.9670`** | `0.00403` |
+| **`full_fusion` (LR stacker, val-selected `s_local` + OOF `C`)** | **`0.1446`** | **`[0.1265, 0.1663]`** | **`0.9652`** | `0.00382` |
+
+*Refinement impact (zero test peeking):* choosing `s_local` strictly on `val` PR-AUC (`txn_only` vs `plus_local_graph`) plus OOF `C` grid search (`0.01, 0.1, 1.0, 10.0`) raised pooled `full_fusion` PR-AUC from **`0.1208` → `0.1446`** and lifted `bank_B` from **`0.1162` → `0.2087`**:
+- `bank_A`: `plus_local_graph` (`best_C=0.01`) → `0.0620` vs `0.0539` (`txn_only`)
+- `bank_B`: `txn_only` (`best_C=0.01`) → **`0.2087`** vs `0.2545` (`txn_only`) / `0.0679` (`plus_local_graph`)
+- `bank_C`: `plus_local_graph` (`best_C=0.1`) → `0.1751` vs `0.1615` (`txn_only`)
+- `bank_D`: `plus_local_graph` (`best_C=0.1`) → **`0.1881`** vs `0.0800` (`txn_only`)
 
 ## Per-Bank Validation-Frozen LR Thresholds (`val`: 7–8 Sep)
 
