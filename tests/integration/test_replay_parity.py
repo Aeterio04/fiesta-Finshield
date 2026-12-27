@@ -17,7 +17,7 @@ def _ml_windows_implemented() -> bool:
         return False
     try:
         import ml.features.windows as mw  # type: ignore
-        return hasattr(mw, "compute_rolling_windows")
+        return callable(getattr(mw, "compute_rolling_and_flow_features", None))
     except Exception:
         return False
 
@@ -50,9 +50,58 @@ def test_event_counters_match_strictly_earlier_batch_reference_on_same_minute_an
 
 @pytest.mark.skipif(
     not _ml_windows_implemented(),
-    reason="BLOCKED: ml/features/windows.py is 0 bytes / missing ML-1 implementation",
+    reason="BLOCKED: ml/features/windows.py missing compute_rolling_and_flow_features",
 )
 def test_event_counters_parity_against_ml_windows() -> None:
-    import ml.features.windows as mw  # type: ignore  # pragma: no cover
+    import polars as pl
+    from ml.features.windows import compute_rolling_and_flow_features  # type: ignore
 
-    assert callable(getattr(mw, "compute_rolling_windows"))
+    # Minute-resolution synthetic stream covering:
+    # - 1h, 6h, 24h window boundaries (e.g. t - 1h and t - 6h1m, t - 24h1m)
+    # - repeated counterparties (unique_counterparties vs tx_count)
+    # - same-minute events (must exclude each other under strict t' < t)
+    # - both src and dst sides with single currency ("US Dollar") so volume units match 1:1
+    t0 = datetime(2022, 9, 1, 0, 0, tzinfo=timezone.utc)
+    rows = [
+        ("p1", t0, "1:A", "2:B", 10.0, 10.0),
+        ("p2", t0 + timedelta(hours=18), "1:A", "2:B", 20.0, 20.0),
+        ("p3", t0 + timedelta(hours=23), "1:A", "2:C", 30.0, 30.0),
+        ("p4", t0 + timedelta(hours=24), "1:A", "2:D", 40.0, 40.0),
+        ("p5", t0 + timedelta(hours=24), "1:A", "2:B", 50.0, 50.0),
+        ("p6", t0 + timedelta(hours=24, minutes=30), "2:B", "1:A", 60.0, 60.0),
+        ("p7", t0 + timedelta(hours=25), "1:A", "2:B", 70.0, 70.0),
+    ]
+
+    df = pl.DataFrame(
+        {
+            "timestamp_utc": [r[1] for r in rows],
+            "src_entity_key": [r[2] for r in rows],
+            "dst_entity_key": [r[3] for r in rows],
+            "_paid_vol_unit": [r[4] for r in rows],
+            "_recv_vol_unit": [r[5] for r in rows],
+        }
+    )
+    ml_out = compute_rolling_and_flow_features(df)
+
+    counters = EventTimeCounters(bank_id="bank_A_parity")
+    for eid, ts, src, dst, paid, recv in rows:
+        counters.record_event(eid, ts, src, dst, paid, "US Dollar", recv, "US Dollar")
+
+    for idx, (eid, ts, src, dst, _, _) in enumerate(rows):
+        ctx = counters.query_transaction_context(src, dst, ts)
+        for side in ("src", "dst"):
+            for win in ("1h", "6h", "24h"):
+                ec = ctx[side][win]
+                ec_vol = float(ec["currency_aware_volume"].get("US Dollar", 0.0))
+                assert ec["tx_count"] == pytest.approx(
+                    float(ml_out[f"{side}_{win}_tx_count"][idx]), rel=1e-5, abs=1e-5
+                ), f"{eid} {side} {win} tx_count mismatch"
+                assert ec["unique_counterparties"] == pytest.approx(
+                    float(ml_out[f"{side}_{win}_unique_counterparties"][idx]), rel=1e-5, abs=1e-5
+                ), f"{eid} {side} {win} unique_counterparties mismatch"
+                assert ec_vol == pytest.approx(
+                    float(ml_out[f"{side}_{win}_currency_aware_volume"][idx]), rel=1e-5, abs=1e-5
+                ), f"{eid} {side} {win} currency_aware_volume mismatch"
+                assert ec["tx_velocity_per_hour"] == pytest.approx(
+                    float(ml_out[f"{side}_{win}_tx_velocity"][idx]), rel=1e-5, abs=1e-5
+                ), f"{eid} {side} {win} tx_velocity mismatch"

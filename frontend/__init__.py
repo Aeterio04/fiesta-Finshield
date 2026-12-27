@@ -1,0 +1,1 @@
+"""FinShield Streamlit frontend package."""
