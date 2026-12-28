@@ -1,0 +1,148 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    border-color: var(--line);
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    line-height: 20px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  padding: 6px 12px;
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  top: 12px;
+}
+
+.bank-lane-hatched {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--surface-sunken),
+    var(--surface-sunken) 6px,
+    var(--line) 6px,
+    var(--line) 7px
+  );
+}
+
+.prose-measure {
+  max-width: 75ch;
+}
+
+@keyframes live-block-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes live-link-draw {
+  from {
+    stroke-dashoffset: 240;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.live-block-enter {
+  animation: live-block-enter 150ms var(--ease-out) both;
+}
+
+.live-link-draw {
+  stroke-dasharray: 240;
+  animation: live-link-draw 150ms var(--ease-out) both;
+}
+
+/* Presentation mode: hides sidebar and enlarges UI typography by ~15% for projector demos */
+.presentation-mode .type-meta {
+  font-size: 14px;
+  line-height: 19px;
+}
+
+.presentation-mode .type-table {
+  font-size: 15px;
+  line-height: 21px;
+}
+
+.presentation-mode .type-body {
+  font-size: 16px;
+  line-height: 23px;
+}
+
+.presentation-mode .type-section {
+  font-size: 18px;
+  line-height: 27px;
+}
+
+.presentation-mode .type-page {
+  font-size: 23px;
+  line-height: 32px;
+}
+
+@media print {
+  aside[aria-label="Primary navigation"],
+  header,
+  .no-print {
+    display: none !important;
+  }
+
+  body,
+  #root,
+  main {
+    background: var(--surface) !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  * {
+    box-shadow: none !important;
+  }
+}

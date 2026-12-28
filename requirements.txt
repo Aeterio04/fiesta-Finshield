@@ -26,11 +26,9 @@ cryptography==44.0.0
 redis==5.2.1
 fakeredis==2.26.2
 kafka-python-ng==2.2.3
-
-# Frontend / Dashboard
-streamlit==1.42.0
-plotly==6.0.0
-pyvis==0.3.2
+fastapi==0.141.1
+uvicorn==0.52.1
+httpx==0.28.1
 
 # Testing & Quality
 pytest==8.3.4

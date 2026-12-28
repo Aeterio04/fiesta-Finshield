@@ -11,11 +11,20 @@ htmlcov/
 # Raw dataset (never commit)
 data/raw/
 
+# Frontend dependencies & build outputs
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+.streamlit/
+
 # Generated artifacts (keep committed mocks)
 artifacts/data/
 artifacts/models/
 artifacts/experiments/
 artifacts/audit/
+artifacts/ui_state/
 !artifacts/mock/
 
 # Dev keys & secrets (never commit)

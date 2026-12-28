@@ -1,0 +1,52 @@
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+@import "@fontsource/ibm-plex-mono/600.css";
+
+.type-meta {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+}
+
+.type-table {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+}
+
+.type-body {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+}
+
+.type-section {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.type-page {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.type-figure {
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono-token {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}

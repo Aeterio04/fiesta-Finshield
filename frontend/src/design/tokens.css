@@ -1,0 +1,80 @@
+:root {
+  /* Surfaces */
+  --canvas: #F5F6F8;
+  --surface: #FFFFFF;
+  --surface-sunken: #EEF0F4;
+  --line: #E2E5EB;
+  --line-strong: #C9CED8;
+
+  /* Ink */
+  --ink: #161B26;
+  --ink-muted: #525B6B;
+  --ink-faint: #6B7382;
+
+  /* Accent */
+  --accent: #2447D8;
+  --accent-hover: #1D3AB5;
+  --accent-soft: #E9EDFC;
+
+  /* Risk & Semantic Status */
+  --risk-high: #B42D25;
+  --risk-high-soft: #FBEAE8;
+  --risk-medium: #8F5300;
+  --risk-medium-soft: #FCF1DF;
+  --ok: #176B43;
+  --ok-soft: #E5F3EC;
+  --neutral-low: #525B6B;
+  --neutral-low-soft: #EEF0F4;
+
+  /* Bank Identities (always shown with bank letter) */
+  --bank-a: #6741A5;
+  --bank-b: #0B7285;
+  --bank-c: #6B5B53;
+  --bank-d: #A03A72;
+
+  /* Tooltip surface */
+  --tooltip-bg: #161B26;
+  --tooltip-ink: #FFFFFF;
+
+  /* Spacing scale (4px grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* Radii */
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --radius-full: 9999px;
+
+  /* Layout dimensions */
+  --sidebar-width: 232px;
+  --sidebar-collapsed-width: 56px;
+  --topbar-height: 52px;
+  --context-panel-width: 340px;
+  --drawer-width: 420px;
+  --main-max-width: 1200px;
+  --control-height: 32px;
+  --control-height-compact: 28px;
+  --table-row-height: 36px;
+
+  /* Elevation (overlays only) */
+  --shadow-overlay: 0 8px 24px rgba(22, 27, 38, 0.12);
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-panel: 180ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Z-index layers */
+  --z-base: 0;
+  --z-sticky: 10;
+  --z-header: 20;
+  --z-popover: 30;
+  --z-drawer: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+}
